@@ -10,7 +10,7 @@ Delhi Air started as a small dashboard for a Xiaomi Air Purifier 4 Compact in De
 
 - Shows live PM2.5 and a PM2.5 sub-index using India's CPCB AQI scale.
 - Plots 1-hour, 6-hour, 24-hour and 7-day history, including offline gaps.
-- Provides separate On / Off controls, modes and fan speed where supported.
+- Provides an On/Off power toggle, modes and fan speed where supported. The toggle reflects the reported device state and supports keyboard control.
 - Displays optional filter percentage, days remaining and hours used.
 - Confirms controls against reported device state; a successful API request alone is not shown as a confirmed change.
 - Connects from your browser directly to your Home Assistant. No shared backend, hosted token database or Delhi Air account.

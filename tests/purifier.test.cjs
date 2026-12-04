@@ -44,7 +44,7 @@ function page() {
   const source = fs.readFileSync(path.join(__dirname, "../src/app.js"), "utf8");
   // Skip automatic polling; each test supplies the responses it needs.
   vm.runInContext(source.slice(0, source.lastIndexOf("\nbuildGauge();")) + `
-    globalThis.control = { renderPurifier, loadPurifier, changeMode, changeSpeed, turnPurifierOn, changePower,
+    globalThis.control = { renderPurifier, loadPurifier, changeMode, changeSpeed, togglePower, changePower,
       setFetch: fn => { jsonFetch = fn; } };
   `, context);
   return { node, control: context.control };
@@ -55,10 +55,10 @@ function status(mode = "Manual", filter = { remaining_percent: 99, days_left: 28
     speed: { value: speed, min: 0, max: 14, step: 1, available: speed !== null } };
 }
 
-test("On sends one request, locks other controls, and waits for the reported power state", async () => {
+test("toggling on sends one request and waits for the reported power state", async () => {
   const { node, control } = page();
   control.renderPurifier({ ...status(), power: "off" });
-  assert.equal(node("powerOn").disabled, false);
+  assert.equal(node("powerToggle").disabled, false);
   let writes = 0, reads = 0, releaseWrite;
   control.setFetch(async (url, options) => {
     if (options?.method) {
@@ -70,14 +70,14 @@ test("On sends one request, locks other controls, and waits for the reported pow
     }
     return { ...status(), power: ++reads === 1 ? "off" : "on" };
   });
-  const changing = node("powerOn").listeners.click();
-  assert.equal(node("powerOn").disabled, true);
-  assert.equal(node("powerOn").attributes["aria-pressed"], "false");
-  assert.equal(node("powerOn").attributes["aria-busy"], "true");
+  const changing = node("powerToggle").listeners.click();
+  assert.equal(node("powerToggle").disabled, true);
+  assert.equal(node("powerToggle").attributes["aria-checked"], "false");
+  assert.equal(node("powerToggle").attributes["aria-busy"], "true");
   assert.equal(node("powerStatus").textContent, "Turning purifier on…");
   assert.equal(node("manualSpeed").disabled, true);
   assert.ok(node("modeControls").children.every(button => button.disabled));
-  await control.turnPurifierOn();
+  await control.togglePower();
   await control.changeMode("Auto");
   await control.changeSpeed(7);
   assert.equal(writes, 1);
@@ -85,22 +85,27 @@ test("On sends one request, locks other controls, and waits for the reported pow
   await changing;
   assert.equal(reads, 2);
   assert.equal(node("purifierPower").textContent, "Running");
-  assert.equal(node("powerOn").attributes["aria-pressed"], "true");
-  assert.equal(node("powerOn").attributes["aria-busy"], "false");
+  assert.equal(node("powerToggle").attributes["aria-checked"], "true");
+  assert.equal(node("powerToggle").attributes["aria-busy"], "false");
   assert.equal(node("powerStatus").textContent, "Purifier is on.");
 });
 
-test("On is disabled for running or unavailable devices and follows refreshed state", async () => {
+test("the toggle stays enabled in either known state and disables when unavailable", async () => {
   const { node, control } = page();
   control.setFetch(() => { throw new Error("Should not send an action"); });
-  for (const power of ["on", null]) {
+  for (const power of ["on", "off"]) {
     control.renderPurifier({ ...status(), power });
-    assert.equal(node("powerOn").disabled, true);
-    await control.turnPurifierOn();
+    assert.equal(node("powerToggle").disabled, false);
+    assert.equal(node("powerToggle").attributes["aria-checked"], String(power === "on"));
+    assert.equal(node("powerToggleLabel").textContent, power === "on" ? "On" : "Off");
   }
+  control.renderPurifier({ ...status(), power: null });
+  assert.equal(node("powerToggle").disabled, true);
+  assert.equal(node("powerToggleLabel").textContent, "—");
+  await control.togglePower();
   control.renderPurifier({ ...status(), power: "off" });
-  assert.equal(node("powerOn").disabled, false);
-  assert.equal(node("powerOn").attributes["aria-pressed"], "false");
+  assert.equal(node("powerToggle").disabled, false);
+  assert.equal(node("powerToggle").attributes["aria-checked"], "false");
   assert.equal(node("powerStatus").hidden, true);
 });
 
@@ -108,11 +113,11 @@ test("an unconfirmed On request does not claim success", async () => {
   const { node, control } = page();
   control.renderPurifier({ ...status(), power: "off" });
   control.setFetch(async (url, options) => options?.method ? { requested_power: "on" } : { ...status(), power: "off" });
-  await control.turnPurifierOn();
+  await control.togglePower();
   assert.match(node("powerStatus").textContent, /Waiting for the purifier/);
   assert.equal(node("purifierPower").textContent, "Switched off");
-  assert.equal(node("powerOn").disabled, false);
-  assert.equal(node("powerOn").attributes["aria-pressed"], "false");
+  assert.equal(node("powerToggle").disabled, false);
+  assert.equal(node("powerToggle").attributes["aria-checked"], "false");
 });
 
 test("a failed On request shows the error and allows retry only with known power", async () => {
@@ -122,13 +127,13 @@ test("a failed On request shows the error and allows retry only with known power
     if (options?.method) throw new Error("Home Assistant denied the change.");
     return { ...status(), power: "off" };
   });
-  await control.turnPurifierOn();
+  await control.togglePower();
   assert.match(node("powerStatus").textContent, /denied/);
   assert.ok(node("powerStatus").classes.has("is-error"));
-  assert.equal(node("powerOn").disabled, false);
+  assert.equal(node("powerToggle").disabled, false);
   control.setFetch(async () => { throw new Error("Cannot reach Home Assistant."); });
   await control.loadPurifier();
-  assert.equal(node("powerOn").disabled, true);
+  assert.equal(node("powerToggle").disabled, true);
   assert.match(node("powerStatus").textContent, /Cannot reach/);
 });
 
@@ -285,11 +290,11 @@ test("an unconfirmed speed change never claims success, and Auto mode sends no s
 });
 
 
-test("Off stays clickable when the purifier is running and confirms a reported power-off", async () => {
+test("toggling a running purifier off confirms the state and remains clickable", async () => {
   const { node, control } = page();
   control.renderPurifier(status());
-  assert.equal(node("powerOn").disabled, true);
-  assert.equal(node("powerOff").disabled, false);
+  assert.equal(node("powerToggle").disabled, false);
+  assert.equal(node("powerToggle").attributes["aria-checked"], "true");
   control.setFetch(async (url, options) => {
     if (options?.method) {
       assert.equal(url, "/api/purifier/power");
@@ -298,8 +303,9 @@ test("Off stays clickable when the purifier is running and confirms a reported p
     }
     return { ...status(), power: "off" };
   });
-  await node("powerOff").listeners.click();
+  await node("powerToggle").listeners.click();
   assert.equal(node("powerStatus").textContent, "Purifier is off.");
-  assert.equal(node("powerOn").disabled, false);
-  assert.equal(node("powerOff").disabled, true);
+  assert.equal(node("powerToggle").disabled, false);
+  assert.equal(node("powerToggle").attributes["aria-checked"], "false");
+  assert.equal(node("powerToggleLabel").textContent, "Off");
 });

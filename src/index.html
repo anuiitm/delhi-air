@@ -117,8 +117,10 @@
               <h2 id="purifierTitle">Purifier</h2>
               <div class="power-controls">
                 <span id="purifierPower" class="device-state">Checking…</span>
-                <button id="powerOn" class="btn power-on" type="button" aria-label="Turn purifier on" aria-describedby="powerStatus" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 5.7a8 8 0 1 0 11.4 0"/></svg>On</button>
-                <button id="powerOff" class="btn power-on" type="button" aria-label="Turn purifier off" aria-describedby="powerStatus" aria-pressed="false" disabled>Off</button>
+                <button id="powerToggle" class="power-toggle" type="button" role="switch" aria-label="Purifier power" aria-describedby="purifierPower powerStatus" aria-checked="false" disabled>
+                  <span class="power-toggle-track" aria-hidden="true"><span class="power-toggle-thumb"></span></span>
+                  <span id="powerToggleLabel" aria-hidden="true">—</span>
+                </button>
               </div>
             </div>
             <p id="powerStatus" class="device-note" role="status" aria-live="polite" hidden></p>

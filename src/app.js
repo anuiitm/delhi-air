@@ -187,18 +187,20 @@ function powerStatus(text, error = false) {
   $("powerStatus").classList.toggle("is-error", error);
 }
 function renderPowerControls() {
-  for (const power of ["on", "off"]) {
-    const button = $(power === "on" ? "powerOn" : "powerOff");
-    const selected = purifierState?.power === power;
-    button.disabled = powerBusy || modeBusy || speedBusy || !["on", "off"].includes(purifierState?.power) || selected;
-    button.setAttribute("aria-pressed", String(selected));
-    button.setAttribute("aria-busy", String(powerBusy));
-    button.title = selected ? `Already ${power}` : `Turn purifier ${power}`;
-  }
+  const power = purifierState?.power;
+  const toggle = $("powerToggle");
+  const available = power === "on" || power === "off";
+  toggle.disabled = powerBusy || modeBusy || speedBusy || !available;
+  toggle.setAttribute("aria-checked", String(power === "on"));
+  toggle.setAttribute("aria-busy", String(powerBusy));
+  toggle.title = available ? `Turn purifier ${power === "on" ? "off" : "on"}` : "Power status unavailable";
+  $("powerToggleLabel").textContent = available ? (power === "on" ? "On" : "Off") : "—";
 }
-$("powerOn").addEventListener("click", turnPurifierOn);
-$("powerOff").addEventListener("click", () => changePower("off"));
-async function turnPurifierOn() { return changePower("on"); }
+$("powerToggle").addEventListener("click", togglePower);
+function togglePower() {
+  const power = purifierState?.power;
+  if (power === "on" || power === "off") return changePower(power === "on" ? "off" : "on");
+}
 async function changePower(power) {
   if (!["on", "off"].includes(power) || powerBusy || modeBusy || speedBusy ||
       !["on", "off"].includes(purifierState?.power) || purifierState.power === power) return;
