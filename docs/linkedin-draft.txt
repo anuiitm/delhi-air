@@ -1,0 +1,12 @@
+I built Delhi Air because I wanted a clearer view of the air at home—and an easier way to control my purifier.
+
+It started with my Xiaomi Air Purifier 4 Compact. I've now opened it up as a public beta for Home Assistant users to connect their own compatible purifier.
+
+It brings PM2.5, India's AQI scale, history, filter life and purifier controls into one dashboard. The browser connects directly to your own Home Assistant, and sign-in tokens stay in the current tab.
+
+This is an early release: device support depends on the entities your Home Assistant integration exposes. I'd especially like feedback from people using different purifier models.
+
+Try it: https://delhi-air-anuiitm.umberearth2.chatgpt.site
+Source: https://github.com/anuiitm/delhi-air
+
+#OpenSource #HomeAssistant #AirQuality #BuildInPublic

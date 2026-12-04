@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0a0e12" />
+    <meta name="description" content="Connect your own Home Assistant purifier. See PM2.5, India AQI, history and filter life, and control your air from one focused dashboard." />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https: wss: http: ws:; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta property="og:title" content="Delhi Air — Your air, at a glance" />
+    <meta property="og:description" content="A focused air quality dashboard for your own Home Assistant purifier. Open source. Direct connection. Your controls." />
+    <meta property="og:type" content="website" />
+    <link rel="stylesheet" href="./connect.css" />
+    <title>Delhi Air — Your air, at a glance</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-aqi="none">
+    <div class="ambient" aria-hidden="true"></div>
+    <div class="shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Delhi Air home">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 120 120"><path d="M25 50c16-15 31-16 45-12 14 4 25 2 29-3M15 68c22-14 40-10 57-4 13 5 22 4 33-4M27 87c16-8 28-5 40-1 10 3 18 2 27-3" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg></span>
+          <span class="brand-name">delhi<span>air</span></span>
+        </a>
+        <div class="top-right">
+          <span class="top-place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Public beta</span>
+          <button id="settingsButton" class="btn" type="button" hidden>Device settings</button><button id="disconnectButton" class="btn" type="button" hidden>Disconnect</button>
+          <span id="connectionPill" class="pill loading"><span class="live-dot"></span><span id="connectionText">Not connected</span></span>
+        </div>
+      </header>
+
+      <main>
+        <section id="welcome" class="welcome" aria-labelledby="welcomeTitle">
+          <div class="welcome-copy">
+            <p class="eyebrow">Built for the air you live in</p>
+            <h1 id="welcomeTitle">Your air.<br /><span>Your controls.</span></h1>
+            <p class="welcome-lede">A quieter way to keep an eye on your indoor air. Connect the purifier you already use through Home Assistant.</p>
+            <div class="feature-list">
+              <div><h2>Know what you’re breathing</h2><p>Live PM2.5, India’s AQI scale, and time-weighted history.</p></div>
+              <div><h2>Make the next adjustment</h2><p>Power, mode and fan speed, with confirmation from your device.</p></div>
+              <div><h2>Keep your home yours</h2><p>Your browser connects to your Home Assistant. We don’t store your readings or sign-in tokens.</p></div>
+            </div>
+            <p class="compatibility">For Home Assistant users · Compatible sensor, switch and fan entities · No Delhi Air account</p>
+          </div>
+          <div class="card setup-card">
+            <p class="kicker">Get connected</p>
+            <h2 id="setupTitle">Connect your Home Assistant</h2>
+            <p id="setupDescription">Sign in on your own instance. Then choose your purifier’s sensors and controls.</p>
+            <form id="connectForm">
+              <label for="haURL">Home Assistant address</label>
+              <input id="haURL" name="ha_url" type="url" placeholder="https://your-home.ui.nabu.casa" required autocomplete="url" spellcheck="false" aria-describedby="urlHelp" />
+              <p id="urlHelp" class="form-help">Use your HTTPS remote-access address, or a trusted HTTPS address reachable from this browser. A local-only HTTP address needs the self-hosted app.</p>
+              <button id="connectButton" class="btn primary" type="submit">Sign in with Home Assistant</button>
+              <p class="form-help">You’ll authorize access on your own Home Assistant. Your password stays there. The session stays in memory in this tab; reloading requires sign-in again.</p>
+            </form>
+            <form id="entityForm" hidden>
+              <label for="pmEntity">PM2.5 sensor <span class="required-label">Required</span></label><select id="pmEntity" required></select>
+              <label for="powerEntity">Power switch or fan</label><select id="powerEntity"></select>
+              <label for="modeEntity">Mode selector or fan presets</label><select id="modeEntity"></select>
+              <label for="speedEntity">Fan speed number or percentage</label><select id="speedEntity"></select>
+              <details class="optional-fields"><summary>Optional filter readings</summary>
+                <label for="remaining_percentEntity">Filter remaining (%)</label><select id="remaining_percentEntity"></select>
+                <label for="days_leftEntity">Filter days left</label><select id="days_leftEntity"></select>
+                <label for="hours_usedEntity">Filter hours used</label><select id="hours_usedEntity"></select>
+              </details>
+              <button id="saveEntities" class="btn primary" type="submit">Open my dashboard</button>
+              <p class="form-help">Only selected controls can be changed by this dashboard. Home Assistant authorization itself follows your account’s permissions.</p>
+            </form>
+            <p id="setupStatus" class="device-note setup-status" role="status" aria-live="polite"></p>
+            <details class="setup-help"><summary>What do I need?</summary><p>A purifier integrated with Home Assistant and a PM2.5 sensor in µg/m³ or mg/m³. Power, mode, speed and filter readings are optional. History requires Recorder.</p><p>The hosted app needs HTTPS and WebSocket access to your instance. Home Assistant Cloud is one option. You can also self-host this app locally; instructions are on GitHub.</p><p>Compatibility varies by device and integration. The first version grew out of a Xiaomi Air Purifier 4 Compact setup. This is an independent community project.</p></details>
+          </div>
+        </section>
+        <div id="dashboard" hidden>
+
+        <section class="intro">
+          <p class="eyebrow">Indoor air quality</p>
+          <h1 id="dashboardTitle" tabindex="-1">Air at home</h1>
+          <p id="deviceName" class="lede">Your purifier</p>
+        </section>
+
+        <section class="card hero" aria-labelledby="nowTitle">
+          <div class="gauge">
+            <svg id="gauge" viewBox="0 0 320 228" aria-hidden="true"></svg>
+            <div class="gauge-readout"><span id="aqiValue" class="gauge-value">—</span><span class="gauge-label">AQI now</span></div>
+          </div>
+          <div class="now-col">
+            <p class="kicker">Current reading</p>
+            <h2 id="nowTitle" class="now-title"><span class="cat-dot"></span><span id="aqiCategory">Waiting for a reading</span></h2>
+            <p id="aqiAdvice" class="now-advice">Fetching the latest reading…</p>
+            <dl class="now-tiles">
+              <div class="tile">
+                <dt>PM2.5 now</dt>
+                <dd class="tile-main"><span id="pmValue" class="tile-value">—</span><span class="tile-unit">µg/m³</span></dd>
+                <dd id="xiaomiText" class="tile-sub">PM2.5 indicator: —</dd>
+              </div>
+              <div id="dailyTile" class="tile" data-aqi="none">
+                <dt>24-hour average</dt>
+                <dd class="tile-main"><span class="cat-dot"></span><span id="aqi24" class="tile-value">—</span><span class="tile-unit">AQI</span></dd>
+                <dd id="aqi24Text" class="tile-sub">CPCB method</dd>
+              </div>
+              <div class="tile">
+                <dt>Last reported</dt>
+                <dd class="tile-main"><span id="lastReport" class="tile-value tile-value-sm">—</span></dd>
+                <dd class="tile-sub">Your selected sensor</dd>
+              </div>
+            </dl>
+            <div class="now-foot">
+              <p class="fine">AQI is calculated from PM2.5 only. The 24-hour average is a better guide than a single reading.</p>
+              <button id="refreshBtn" class="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L3 9m0-6v6h6M4 13a8 8 0 0 0 14.3 4.9L21 15m0 6v-6h-6"/></svg><span>Refresh</span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card purifier" aria-labelledby="purifierTitle">
+          <div class="purifier-mode">
+            <div class="purifier-heading">
+              <h2 id="purifierTitle">Purifier</h2>
+              <div class="power-controls">
+                <span id="purifierPower" class="device-state">Checking…</span>
+                <button id="powerOn" class="btn power-on" type="button" aria-label="Turn purifier on" aria-describedby="powerStatus" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 5.7a8 8 0 1 0 11.4 0"/></svg>On</button>
+                <button id="powerOff" class="btn power-on" type="button" aria-label="Turn purifier off" aria-describedby="powerStatus" aria-pressed="false" disabled>Off</button>
+              </div>
+            </div>
+            <p id="powerStatus" class="device-note" role="status" aria-live="polite" hidden></p>
+            <p id="modeLabel" class="control-label">Mode</p>
+            <div id="modeControls" class="mode-controls" role="group" aria-labelledby="modeLabel" aria-describedby="modeStatus" aria-busy="true"></div>
+            <p id="modeStatus" class="device-note" role="status" aria-live="polite">Loading purifier status…</p>
+            <div id="manualSpeedControl" class="manual-speed" hidden>
+              <div class="speed-heading">
+                <label for="manualSpeed">Fan speed</label>
+                <output id="manualSpeedValue" for="manualSpeed">—</output>
+              </div>
+              <input id="manualSpeed" type="range" min="0" max="14" step="1" disabled aria-describedby="speedStatus" />
+              <div class="speed-scale" aria-hidden="true"><span>Low</span><span>High</span></div>
+              <p id="speedStatus" class="device-note" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="purifier-filter">
+            <div class="filter-heading">
+              <h3>Filter life</h3>
+              <span id="filterCondition" class="filter-condition"></span>
+            </div>
+            <div class="filter-reading"><span id="filterPercent">—</span><span id="filterLabel">remaining</span></div>
+            <progress id="filterProgress" max="100" aria-label="Filter life remaining" hidden></progress>
+            <dl class="filter-details">
+              <div><dt>Days left</dt><dd id="filterDays">—</dd></div>
+              <div><dt>Hours used</dt><dd id="filterHours">—</dd></div>
+            </dl>
+            <p id="filterNote" class="device-note">Loading filter status…</p>
+          </div>
+        </section>
+
+        <section class="card trends" aria-labelledby="historyTitle">
+          <div class="card-head">
+            <div>
+              <p class="kicker">History</p>
+              <h2 id="historyTitle">AQI over time</h2>
+              <p class="card-sub">Shaded gaps show when the sensor was offline.</p>
+            </div>
+            <div class="controls">
+              <div class="segmented" role="group" aria-label="Chart measure"><button type="button" data-metric="aqi">AQI</button><button type="button" data-metric="pm">PM2.5</button></div>
+              <div class="segmented" role="group" aria-label="Time range"><button type="button" data-hours="1">1H</button><button type="button" data-hours="6">6H</button><button type="button" data-hours="24">24H</button><button type="button" data-hours="168">7D</button></div>
+            </div>
+          </div>
+          <div id="historyNotice" class="notice" role="status">Loading history…</div>
+          <div id="chartWrap" class="chart-wrap">
+            <div id="chart" class="chart" tabindex="0" role="group" aria-roledescription="chart" aria-label="Air quality history chart"></div>
+            <div id="tooltip" class="tooltip" hidden></div>
+          </div>
+          <div id="chartLive" class="sr-only" aria-live="polite"></div>
+          <div class="stats">
+            <div id="statAvg" class="stat" data-aqi="none" title="Time-weighted average over the selected range"><div class="stat-label">Average</div><div class="stat-main"><span class="cat-dot"></span><span class="stat-value">—</span><span class="stat-unit">AQI</span></div><div class="stat-sub">—</div></div>
+            <div id="statMin" class="stat" data-aqi="none"><div class="stat-label">Lowest</div><div class="stat-main"><span class="cat-dot"></span><span class="stat-value">—</span><span class="stat-unit">AQI</span></div><div class="stat-sub">—</div></div>
+            <div id="statMax" class="stat" data-aqi="none"><div class="stat-label">Highest</div><div class="stat-main"><span class="cat-dot"></span><span class="stat-value">—</span><span class="stat-unit">AQI</span></div><div class="stat-sub">—</div></div>
+          </div>
+          <div class="bands">
+            <div class="stat-label">Time in each category</div>
+            <div id="bandBar" class="band-bar" aria-hidden="true"></div>
+            <ul id="bandLegend" class="band-legend"></ul>
+          </div>
+          <details class="table-view">
+            <summary>View as table</summary>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Time (local)</th><th>PM2.5 µg/m³</th><th>AQI</th><th>Category</th></tr></thead>
+                <tbody id="tableBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <section class="lower">
+          <div class="card scale-card">
+            <p class="kicker">Reference</p>
+            <h3>CPCB AQI scale for PM2.5</h3>
+            <table class="scale-table">
+              <thead><tr><th>Category</th><th>AQI</th><th>PM2.5 µg/m³</th></tr></thead>
+              <tbody id="scaleBody">
+                <tr data-aqi="good"><td><span class="cat-cell"><span class="cat-dot"></span>Good</span></td><td>0–50</td><td>0–30</td></tr>
+                <tr data-aqi="satisfactory"><td><span class="cat-cell"><span class="cat-dot"></span>Satisfactory</span></td><td>51–100</td><td>31–60</td></tr>
+                <tr data-aqi="moderate"><td><span class="cat-cell"><span class="cat-dot"></span>Moderate</span></td><td>101–200</td><td>61–90</td></tr>
+                <tr data-aqi="poor"><td><span class="cat-cell"><span class="cat-dot"></span>Poor</span></td><td>201–300</td><td>91–120</td></tr>
+                <tr data-aqi="verypoor"><td><span class="cat-cell"><span class="cat-dot"></span>Very poor</span></td><td>301–400</td><td>121–250</td></tr>
+                <tr data-aqi="severe"><td><span class="cat-cell"><span class="cat-dot"></span>Severe</span></td><td>401–500</td><td>250+</td></tr>
+              </tbody>
+            </table>
+            <p class="fine">Breakpoints are defined for 24-hour average PM2.5. "AQI now" applies them to the latest reading as an indicator.</p>
+          </div>
+          <div class="info-stack">
+            <div class="card info-card"><h3>PM2.5</h3><p>Fine particles in the air, measured in micrograms per cubic metre. Readings come from the sensor inside your purifier.</p></div>
+            <div class="card info-card"><h3>Updates</h3><p>Readings, mode and filter life refresh every 20 seconds while this page is open. Changes made in Home Assistant will show up here too.</p></div>
+          </div>
+        </section>
+      </div>
+      </main>
+
+      <footer><a href="https://github.com/anuiitm/delhi-air" target="_blank" rel="noopener noreferrer">View on GitHub</a><span>·</span>Made by Anubhav Agarwal<span>·</span>Independent community project
+        <details class="privacy"><summary>Privacy &amp; data</summary><p>Delhi Air connects directly from your browser to the Home Assistant address you enter. Tokens and readings stay in this tab’s memory and are not sent to a Delhi Air backend. Temporary sign-in state is held in session storage until authorization completes. Chart display preferences use local storage. No analytics or advertising scripts are included. The hosting provider processes normal web requests. Disconnect revokes this app’s session when your instance is reachable. Closing or reloading clears this tab’s tokens but may leave a grant listed in your Home Assistant profile.</p></details>
+      </footer>
+    </div>
+    <script type="module" src="./connect.mjs"></script>
+  </body>
+</html>
